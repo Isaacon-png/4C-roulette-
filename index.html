@@ -1,0 +1,220 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>4C Roulette 🎡</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 25px 15px;
+      background: #101426;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+    h1 { color: #ffd166; }
+    .wheel-wrap {
+      position: relative;
+      width: 270px;
+      margin: 30px auto;
+    }
+    #wheel {
+      width: 270px;
+      height: 270px;
+      border-radius: 50%;
+      border: 7px solid white;
+      background: conic-gradient(
+        #ff595e 0deg 32.73deg,
+        #ffca3a 32.73deg 65.46deg,
+        #8ac926 65.46deg 98.19deg,
+        #1982c4 98.19deg 130.92deg,
+        #6a4c93 130.92deg 163.65deg,
+        #f72585 163.65deg 196.38deg,
+        #4cc9f0 196.38deg 229.11deg,
+        #f77f00 229.11deg 261.84deg,
+        #80b918 261.84deg 294.57deg,
+        #4361ee 294.57deg 327.3deg,
+        #e76f51 327.3deg 360deg
+      );
+      transition: transform 4s cubic-bezier(.15,.75,.15,1);
+    }
+    .pointer {
+      position: absolute;
+      top: -15px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 15px solid transparent;
+      border-right: 15px solid transparent;
+      border-top: 30px solid white;
+      z-index: 2;
+    }
+    button {
+      padding: 14px 22px;
+      margin: 10px;
+      border: 0;
+      border-radius: 10px;
+      background: #ffd166;
+      color: #101426;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    button:disabled { opacity: .5; }
+    #status, #result { margin: 20px auto; }
+    #result { font-size: 25px; color: #ffd166; font-weight: bold; }
+    .names { color: #cbd5e1; line-height: 1.8; }
+  </style>
+</head>
+<body>
+  <h1>🎡 4C ROULETTE</h1>
+  <p>One account. One spin. One classmate!</p>
+
+  <button id="loginBtn">Sign in with Google</button>
+  <div id="status">Please sign in to continue.</div>
+
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <div id="wheel"></div>
+  </div>
+
+  <button id="spinBtn" disabled>SPIN THE WHEEL</button>
+  <div id="result"></div>
+
+  <p class="names">
+    Brins · Soloo · Meloo · Papayunzu · Siele · Ong'wal<br>
+    Terry · Austin · Nyams · Caby · Brrrr
+  </p>
+
+  <script type="module">
+    import { initializeApp } from
+      "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+    import {
+      getAuth, GoogleAuthProvider, signInWithRedirect,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+    import {
+      getFirestore, doc, getDoc, runTransaction, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // Replace this with your saved Firebase configuration.
+    const firebaseConfig = {
+      // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyCTketlWlf0cTkpxfutS8MULx2knrBneoQ",
+  authDomain: "c-roulette-24155.firebaseapp.com",
+  projectId: "c-roulette-24155",
+  storageBucket: "c-roulette-24155.firebasestorage.app",
+  messagingSenderId: "817480061063",
+  appId: "1:817480061063:web:92410dc746e25ff91e6822",
+  measurementId: "G-QPBSCG8VXL"
+};
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    const names = [
+      "Brins", "Soloo", "Meloo", "Papayunzu", "Siele",
+      "Ong'wal", "Terry", "Austin", "Nyams", "Caby", "Brrrr"
+    ];
+
+    const loginBtn = document.getElementById("loginBtn");
+    const spinBtn = document.getElementById("spinBtn");
+    const status = document.getElementById("status");
+    const result = document.getElementById("result");
+    const wheel = document.getElementById("wheel");
+
+    let currentUser = null;
+    let alreadySpun = false;
+    let spinning = false;
+
+    loginBtn.addEventListener("click", async () => {
+      try {
+        await signInWithRedirect(auth, provider);
+      } catch (error) {
+        status.textContent = "Sign-in error: " + error.message;
+      }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      spinBtn.disabled = true;
+
+      if (!user) {
+        status.textContent = "Please sign in with Google.";
+        return;
+      }
+
+      loginBtn.disabled = true;
+      status.textContent = "Checking your spin...";
+
+      try {
+        const spinDoc = await getDoc(doc(db, "spins", user.uid));
+
+        if (spinDoc.exists()) {
+          alreadySpun = true;
+          result.textContent =
+            "Your result: " + spinDoc.data().selectedName;
+          status.textContent = "You've already used your spin!";
+        } else {
+          alreadySpun = false;
+          status.textContent = "Welcome! You're eligible for one spin.";
+          spinBtn.disabled = false;
+        }
+      } catch (error) {
+        status.textContent = "Could not check your spin. " + error.message;
+      }
+    });
+
+    spinBtn.addEventListener("click", async () => {
+      if (!currentUser || alreadySpun || spinning) return;
+
+      spinning = true;
+      spinBtn.disabled = true;
+      status.textContent = "The wheel is spinning...";
+
+      const index = Math.floor(Math.random() * names.length);
+      const selectedName = names[index];
+      const segment = 360 / names.length;
+      const angle = 360 * 5 + (360 - (index + 0.5) * segment);
+
+      wheel.style.transform = `rotate(${angle}deg)`;
+
+      setTimeout(async () => {
+        try {
+          await runTransaction(db, async (transaction) => {
+  const spinRef = doc(db, "spins", currentUser.uid);
+  const existing = await transaction.get(spinRef);
+
+  if (existing.exists()) {
+    throw new Error("You have already spun!");
+  }
+
+  transaction.set(spinRef, {
+    selectedName: selectedName,
+    createdAt: serverTimestamp()
+  });
+});
+          });
+
+          alreadySpun = true;
+          result.textContent = "🎉 " + selectedName + "!";
+          status.textContent = "Your spin has been recorded!";
+        } catch (error) {
+          result.textContent = "";
+          status.textContent =
+            "Could not save your result. Please contact the organiser.";
+          spinBtn.disabled = false;
+        }
+
+        spinning = false;
+      }, 4200);
+    });
+  </script>
+</body>
+</html>
