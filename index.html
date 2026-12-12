@@ -62,7 +62,11 @@
     }
     button:disabled { opacity: .5; }
     #status, #result { margin: 20px auto; }
-    #result { font-size: 25px; color: #ffd166; font-weight: bold; }
+    #result {
+      font-size: 25px;
+      color: #ffd166;
+      font-weight: bold;
+    }
     .names { color: #cbd5e1; line-height: 1.8; }
   </style>
 </head>
@@ -91,26 +95,30 @@
       "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 
     import {
-      getAuth, GoogleAuthProvider, signInWithRedirect,
+      getAuth,
+      GoogleAuthProvider,
+      signInWithRedirect,
       onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    } from
+      "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     import {
-      getFirestore, doc, getDoc, runTransaction, serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+      getFirestore,
+      doc,
+      getDoc,
+      runTransaction,
+      serverTimestamp
+    } from
+      "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // Replace this with your saved Firebase configuration.
     const firebaseConfig = {
-      // For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: "AIzaSyCTketlWlf0cTkpxfutS8MULx2knrBneoQ",
-  authDomain: "c-roulette-24155.firebaseapp.com",
-  projectId: "c-roulette-24155",
-  storageBucket: "c-roulette-24155.firebasestorage.app",
-  messagingSenderId: "817480061063",
-  appId: "1:817480061063:web:92410dc746e25ff91e6822",
-  measurementId: "G-QPBSCG8VXL"
-};
+      apiKey: "AIzaSyCTketlWlf0cTkpxfutS8MULx2knrBneoQ",
+      authDomain: "c-roulette-24155.firebaseapp.com",
+      projectId: "c-roulette-24155",
+      storageBucket: "c-roulette-24155.firebasestorage.app",
+      messagingSenderId: "817480061063",
+      appId: "1:817480061063:web:92410dc746e25ff91e6822",
+      measurementId: "G-QPBSCG8VXL"
     };
 
     const app = initializeApp(firebaseConfig);
@@ -119,8 +127,9 @@ const firebaseConfig = {
     const provider = new GoogleAuthProvider();
 
     const names = [
-      "Brins", "Soloo", "Meloo", "Papayunzu", "Siele",
-      "Ong'wal", "Terry", "Austin", "Nyams", "Caby", "Brrrr"
+      "Brins", "Soloo", "Meloo", "Papayunzu",
+      "Siele", "Ong'wal", "Terry", "Austin",
+      "Nyams", "Caby", "Brrrr"
     ];
 
     const loginBtn = document.getElementById("loginBtn");
@@ -135,9 +144,11 @@ const firebaseConfig = {
 
     loginBtn.addEventListener("click", async () => {
       try {
+        loginBtn.disabled = true;
         await signInWithRedirect(auth, provider);
       } catch (error) {
         status.textContent = "Sign-in error: " + error.message;
+        loginBtn.disabled = false;
       }
     });
 
@@ -146,6 +157,7 @@ const firebaseConfig = {
       spinBtn.disabled = true;
 
       if (!user) {
+        loginBtn.disabled = false;
         status.textContent = "Please sign in with Google.";
         return;
       }
@@ -154,7 +166,8 @@ const firebaseConfig = {
       status.textContent = "Checking your spin...";
 
       try {
-        const spinDoc = await getDoc(doc(db, "spins", user.uid));
+        const spinRef = doc(db, "spins", user.uid);
+        const spinDoc = await getDoc(spinRef);
 
         if (spinDoc.exists()) {
           alreadySpun = true;
@@ -163,11 +176,13 @@ const firebaseConfig = {
           status.textContent = "You've already used your spin!";
         } else {
           alreadySpun = false;
-          status.textContent = "Welcome! You're eligible for one spin.";
+          status.textContent =
+            "Welcome! You're eligible for one spin.";
           spinBtn.disabled = false;
         }
       } catch (error) {
-        status.textContent = "Could not check your spin. " + error.message;
+        status.textContent =
+          "Could not check your spin: " + error.message;
       }
     });
 
@@ -181,35 +196,43 @@ const firebaseConfig = {
       const index = Math.floor(Math.random() * names.length);
       const selectedName = names[index];
       const segment = 360 / names.length;
-      const angle = 360 * 5 + (360 - (index + 0.5) * segment);
+      const angle =
+        360 * 5 + (360 - (index + 0.5) * segment);
 
       wheel.style.transform = `rotate(${angle}deg)`;
 
       setTimeout(async () => {
         try {
           await runTransaction(db, async (transaction) => {
-  const spinRef = doc(db, "spins", currentUser.uid);
-  const existing = await transaction.get(spinRef);
+            const spinRef = doc(db, "spins", currentUser.uid);
+            const existing = await transaction.get(spinRef);
 
-  if (existing.exists()) {
-    throw new Error("You have already spun!");
-  }
+            if (existing.exists()) {
+              throw new Error("You have already spun!");
+            }
 
-  transaction.set(spinRef, {
-    selectedName: selectedName,
-    createdAt: serverTimestamp()
-  });
-});
+            transaction.set(spinRef, {
+              selectedName: selectedName,
+              createdAt: serverTimestamp()
+            });
           });
 
           alreadySpun = true;
           result.textContent = "🎉 " + selectedName + "!";
           status.textContent = "Your spin has been recorded!";
+
         } catch (error) {
           result.textContent = "";
           status.textContent =
-            "Could not save your result. Please contact the organiser.";
-          spinBtn.disabled = false;
+            error.message === "You have already spun!"
+              ? "You've already used your spin!"
+              : "Could not save your result. Please contact the organiser.";
+
+          if (error.message === "You have already spun!") {
+            alreadySpun = true;
+          } else {
+            spinBtn.disabled = false;
+          }
         }
 
         spinning = false;
